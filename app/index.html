@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DompetKeluarga — Budget Rumah Tangga</title>
+<meta name="description" content="DompetKeluarga: atur pemasukan, pengeluaran, anggaran per kategori, tujuan tabungan, dan laporan bulanan keluarga. Data tersimpan di browser Anda.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">🏠</span>
+    <div>
+      <strong>DompetKeluarga</strong>
+      <small>Budget rumah tangga, tanpa ribet</small>
+    </div>
+  </div>
+  <nav class="mainnav" aria-label="Navigasi utama">
+    <a href="#/dashboard" data-nav="dashboard">Dashboard</a>
+    <a href="#/transaksi" data-nav="transaksi">Transaksi</a>
+    <a href="#/anggaran" data-nav="anggaran">Anggaran</a>
+    <a href="#/tujuan" data-nav="tujuan">Tujuan Tabungan</a>
+    <a href="#/laporan" data-nav="laporan">Laporan</a>
+  </nav>
+  <div class="month-picker">
+    <label for="monthSelect">Bulan</label>
+    <input type="month" id="monthSelect" value="2026-11">
+  </div>
+</header>
+
+<main id="view">
+  <!-- Dashboard -->
+  <section id="page-dashboard" class="page" data-page="dashboard">
+    <h1>Dashboard <span class="month-label" data-month-label></span></h1>
+    <p class="hint">Semua angka di bawah dihitung langsung dari transaksi Anda bulan ini. Data contoh di bawah ini bisa diubah atau dihapus di halaman Transaksi.</p>
+    <div class="cards">
+      <div class="card income">
+        <span class="card-label">Pemasukan</span>
+        <strong id="sumIncome">Rp0</strong>
+        <span class="card-sub" id="sumIncomeCount"></span>
+      </div>
+      <div class="card expense">
+        <span class="card-label">Pengeluaran</span>
+        <strong id="sumExpense">Rp0</strong>
+        <span class="card-sub" id="sumExpenseCount"></span>
+      </div>
+      <div class="card balance">
+        <span class="card-label">Sisa Budget</span>
+        <strong id="sumBalance">Rp0</strong>
+        <span class="card-sub" id="sumBalanceNote"></span>
+      </div>
+      <div class="card budget">
+        <span class="card-label">Anggaran Terpakai</span>
+        <strong id="sumBudgetUsed">0%</strong>
+        <span class="card-sub" id="sumBudgetNote"></span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h2>Pengeluaran per Kategori</h2>
+        <div class="donut-wrap">
+          <svg id="donut" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Grafik donut pengeluaran per kategori"></svg>
+          <ul id="donutLegend" class="legend"></ul>
+        </div>
+        <p class="empty-note" id="donutEmpty" hidden>Belum ada pengeluaran bulan ini.</p>
+      </div>
+      <div class="panel">
+        <h2>Tren 6 Bulan Terakhir</h2>
+        <div id="trendChart" class="trend" role="img" aria-label="Grafik tren pemasukan dan pengeluaran 6 bulan"></div>
+        <ul id="trendLegend" class="legend"></ul>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Transaksi Terakhir</h2>
+      <table class="tbl" id="recentTable">
+        <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="num">Jumlah</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty-note" id="recentEmpty" hidden>Belum ada transaksi.</p>
+      <p><a class="btn" href="#/transaksi">Lihat semua transaksi →</a></p>
+    </div>
+  </section>
+
+  <!-- Transaksi -->
+  <section id="page-transaksi" class="page" data-page="transaksi" hidden>
+    <h1>Transaksi</h1>
+    <p class="hint">Tambah, ubah, atau hapus pemasukan dan pengeluaran. Semua perubahan langsung memperbarui Dashboard, Anggaran, dan Laporan.</p>
+
+    <form id="txForm" class="panel form-panel">
+      <h2 id="txFormTitle">Tambah Transaksi</h2>
+      <input type="hidden" id="txId" value="">
+      <div class="form-grid">
+        <label>Tipe
+          <select id="txType">
+            <option value="expense">Pengeluaran</option>
+            <option value="income">Pemasukan</option>
+          </select>
+        </label>
+        <label>Tanggal
+          <input type="date" id="txDate" required>
+        </label>
+        <label>Keterangan
+          <input type="text" id="txDesc" maxlength="80" placeholder="cth: Belanja mingguan di pasar" required>
+        </label>
+        <label>Kategori
+          <select id="txCategory"></select>
+        </label>
+        <label>Jumlah (Rp)
+          <input type="number" id="txAmount" min="1" step="1" placeholder="50000" required>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn primary" id="txSubmit">Simpan Transaksi</button>
+        <button type="button" class="btn" id="txCancel" hidden>Batal Edit</button>
+      </div>
+      <p class="form-error" id="txError" hidden></p>
+    </form>
+
+    <div class="panel">
+      <h2>Daftar Transaksi</h2>
+      <div class="filters">
+        <input type="search" id="filterSearch" placeholder="Cari keterangan…" aria-label="Cari transaksi">
+        <select id="filterType" aria-label="Filter tipe">
+          <option value="">Semua tipe</option>
+          <option value="income">Pemasukan</option>
+          <option value="expense">Pengeluaran</option>
+        </select>
+        <select id="filterCategory" aria-label="Filter kategori">
+          <option value="">Semua kategori</option>
+        </select>
+        <button type="button" class="btn" id="filterReset">Reset Filter</button>
+      </div>
+      <p class="hint" id="txCount"></p>
+      <table class="tbl" id="txTable">
+        <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th>Tipe</th><th class="num">Jumlah</th><th>Aksi</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty-note" id="txEmpty" hidden>Tidak ada transaksi yang cocok dengan filter.</p>
+    </div>
+
+    <div class="panel">
+      <h2>Data Saya</h2>
+      <p class="hint">Data tersimpan otomatis di browser ini (localStorage) dan tetap ada setelah halaman di-refresh. Ekspor cadangan Anda sebelum membersihkan browser.</p>
+      <div class="form-actions">
+        <button type="button" class="btn" id="btnExport">Ekspor JSON</button>
+        <label class="btn file-btn">Impor JSON
+          <input type="file" id="fileImport" accept="application/json,.json" hidden>
+        </label>
+        <button type="button" class="btn" id="btnSample">Muat Ulang Data Contoh</button>
+        <button type="button" class="btn danger" id="btnClear">Hapus Semua Data</button>
+      </div>
+      <p class="form-error" id="dataMsg" hidden></p>
+    </div>
+  </section>
+
+  <!-- Anggaran -->
+  <section id="page-anggaran" class="page" data-page="anggaran" hidden>
+    <h1>Anggaran per Kategori <span class="month-label" data-month-label></span></h1>
+    <p class="hint">Tentukan batas belanja tiap kategori. Progress dihitung dari pengeluaran bulan yang dipilih di atas. Kategori yang pemakaiannya ≥ 80% diberi peringatan.</p>
+    <div class="panel">
+      <form id="budgetForm" class="form-inline">
+        <label>Kategori
+          <select id="budgetCategory"></select>
+        </label>
+        <label>Batas bulanan (Rp)
+          <input type="number" id="budgetLimit" min="0" step="1000" placeholder="1000000" required>
+        </label>
+        <button type="submit" class="btn primary">Simpan Batas</button>
+      </form>
+      <p class="form-error" id="budgetError" hidden></p>
+    </div>
+    <div id="budgetList" class="budget-list"></div>
+    <p class="empty-note" id="budgetEmpty" hidden>Belum ada anggaran. Tambahkan batas untuk kategori di atas.</p>
+  </section>
+
+  <!-- Tujuan -->
+  <section id="page-tujuan" class="page" data-page="tujuan" hidden>
+    <h1>Tujuan Tabungan</h1>
+    <p class="hint">Tentukan target menabung keluarga — dana darurat, liburan, pendidikan, atau apa pun. Tambah dana kapan pun Anda menyisihkan uang.</p>
+    <form id="goalForm" class="panel form-panel">
+      <h2>Buat Tujuan Baru</h2>
+      <div class="form-grid">
+        <label>Nama tujuan
+          <input type="text" id="goalName" maxlength="60" placeholder="cth: Dana darurat" required>
+        </label>
+        <label>Target (Rp)
+          <input type="number" id="goalTarget" min="1" step="1000" placeholder="10000000" required>
+        </label>
+        <label>Terkumpul saat ini (Rp)
+          <input type="number" id="goalSaved" min="0" step="1000" value="0">
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn primary">Simpan Tujuan</button>
+      </div>
+      <p class="form-error" id="goalError" hidden></p>
+    </form>
+    <div id="goalList" class="goal-list"></div>
+    <p class="empty-note" id="goalEmpty" hidden>Belum ada tujuan tabungan. Buat yang pertama di atas.</p>
+  </section>
+
+  <!-- Laporan -->
+  <section id="page-laporan" class="page" data-page="laporan" hidden>
+    <h1>Laporan Bulanan</h1>
+    <p class="hint">Bandingkan pemasukan, pengeluaran, dan sisa tiap bulan. Klik nama bulan untuk melihat rincian per kategori bulan tersebut.</p>
+    <div class="panel">
+      <h2>Perbandingan Antar Bulan</h2>
+      <table class="tbl" id="reportTable">
+        <thead><tr><th>Bulan</th><th class="num">Pemasukan</th><th class="num">Pengeluaran</th><th class="num">Sisa</th><th class="num">Tabungan (%)</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty-note" id="reportEmpty" hidden>Belum ada transaksi untuk dilaporkan.</p>
+    </div>
+    <div class="panel">
+      <h2 id="reportDetailTitle">Rincian Kategori</h2>
+      <table class="tbl" id="reportDetailTable">
+        <thead><tr><th>Kategori</th><th>Tipe</th><th class="num">Total</th><th class="num">% dari Pemasukan</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty-note" id="reportDetailEmpty" hidden>Pilih bulan di atas untuk melihat rinciannya.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p><strong>DompetKeluarga</strong> — Data Anda hanya tersimpan di browser ini (localStorage), tidak dikirim ke server mana pun. Situs ini bekerja offline sepenuhnya.</p>
+  <p class="hint">Data yang tampil pertama kali adalah data contoh keluarga yang realistis — silakan ubah atau hapus semuanya di halaman Transaksi.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
